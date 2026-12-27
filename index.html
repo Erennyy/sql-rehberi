@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SQL rehberi: oku, yaz, çalıştır</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11151b);--pan:light-dark(#f3f6f4,#1a2029);--ink:light-dark(#18222b,#e6ebf1);--mut:light-dark(#57656f,#98a7b6);--line:light-dark(#dbe3df,#2d3845);--acc:#0f766e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+header{padding:20px max(3vw,14px);background:var(--acc);color:#fff}
+h1{margin:0;font-size:30px;line-height:1.2}h2{margin:0 0 8px}h3{margin:18px 0 6px}
+.bar{height:9px;background:#ffffff40;border-radius:6px;max-width:380px;overflow:hidden}.bar i{display:block;height:100%;background:#fff}
+main{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;padding:18px max(2vw,12px);max-width:1200px;margin:0 auto;align-items:start}
+@media(max-width:780px){main{grid-template-columns:minmax(0,1fr)}}
+button,textarea{font:inherit;color:inherit;border:1px solid var(--line);background:var(--bg);border-radius:8px}
+button{cursor:pointer;padding:6px 12px;min-height:38px}button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+nav button{display:block;width:100%;text-align:left;margin-bottom:5px}
+nav button.on{background:var(--acc);color:#fff}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;background:var(--pan)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font:14px/1.5 ui-monospace,Menlo,monospace}
+code{font-family:ui-monospace,Menlo,monospace;background:var(--bg);border-radius:4px;padding:0 4px}
+textarea{width:100%;min-height:96px;padding:10px;font:14px/1.5 ui-monospace,Menlo,monospace;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.out{overflow:auto;max-height:300px}
+table{border-collapse:collapse;font-size:14px;background:var(--bg)}td,th{border:1px solid var(--line);padding:4px 10px;text-align:left;white-space:nowrap}
+.ok{color:#15803d;font-weight:600}.no{color:#dc2626}
+.mut{color:var(--mut);font-size:14px}
+.kut{position:fixed;inset:0;z-index:200;background:#0b1f1dcc;display:flex;align-items:center;justify-content:center;padding:16px;overflow:hidden;animation:gel .4s}
+.kut .kart{background:#fff;color:#18222b;border-radius:22px;padding:30px 26px;text-align:center;max-width:520px;position:relative;z-index:1;animation:zip .7s cubic-bezier(.2,1.6,.4,1)}
+.kut .kalp{font-size:72px;line-height:1.2;animation:at 1s infinite}
+.kut h2{font-size:clamp(28px,6vw,40px);color:#d6336c}
+.kut p{font-size:21px;font-weight:600}
+.kut i{position:absolute;bottom:-60px;font-style:normal;animation:uc linear infinite}
+@keyframes gel{from{opacity:0}}
+@keyframes zip{from{transform:scale(.2)}}
+@keyframes at{15%,45%{transform:scale(1.18)}30%{transform:scale(1)}}
+@keyframes uc{to{transform:translateY(-115vh) rotate(35deg)}}
+@media (prefers-reduced-motion:reduce){.kut,.kut *{animation:none!important}.kut i{display:none}}
+</style>
+</head>
+<body>
+<header><h1>SQL rehberi: oku, yaz, çalıştır</h1><p>Sıfırdan mülakat seviyesine. Her konuda kısa anlatım, örnek ve senin yazacağın görevler var.</p><div class="bar"><i id="pbar"></i></div><div id="pnum"></div></header>
+<main><nav id="nav"></nav><section id="m"><div class="card">SQL motoru yükleniyor…</div></section></main>
+<script>
+'use strict';
+const SEED=`
+CREATE TABLE musteriler(id INTEGER PRIMARY KEY, ad TEXT, sehir TEXT, kayit_tarihi TEXT);
+INSERT INTO musteriler VALUES(1,'Ayşe Demir','İstanbul','2025-01-12'),(2,'Mehmet Kaya','Ankara','2025-02-03'),(3,'Zeynep Şahin','İzmir','2025-03-21'),(4,'Can Yıldız','İstanbul','2025-05-09'),(5,'Elif Arslan','Bursa','2025-07-30'),(6,'Burak Çelik','Ankara','2025-09-14'),(7,'Selin Koç','İstanbul','2026-01-05'),(8,'Deniz Aydın','Antalya','2026-02-18');
+CREATE TABLE urunler(id INTEGER PRIMARY KEY, ad TEXT, kategori TEXT, fiyat INTEGER, stok INTEGER);
+INSERT INTO urunler VALUES(1,'Laptop','Elektronik',28000,12),(2,'Tablet','Elektronik',12000,20),(3,'Monitör','Elektronik',7500,0),(4,'Kulaklık','Aksesuar',1800,45),(5,'Klavye','Aksesuar',1100,60),(6,'Sırt çantası','Aksesuar',900,35),(7,'Yazıcı','Ofis',5200,8),(8,'Sandalye','Ofis',4300,15),(9,'Masa lambası','Ofis',650,0);
+CREATE TABLE siparisler(id INTEGER PRIMARY KEY, musteri_id INTEGER, urun_id INTEGER, adet INTEGER, tarih TEXT);
+INSERT INTO siparisler VALUES(1,1,1,1,'2026-01-10'),(2,2,4,2,'2026-01-15'),(3,1,5,1,'2026-02-02'),(4,3,2,1,'2026-02-11'),(5,4,8,4,'2026-03-05'),(6,5,6,2,'2026-03-19'),(7,2,1,1,'2026-04-01'),(8,7,7,1,'2026-04-22'),(9,1,4,3,'2026-05-08'),(10,4,2,2,'2026-06-17'),(11,6,5,5,'2026-07-02'),(12,3,8,1,'2026-08-25'),(13,7,1,2,'2026-09-30'),(14,2,6,1,'2026-10-12');
+CREATE TABLE calisanlar(id INTEGER PRIMARY KEY, ad TEXT, departman TEXT, maas INTEGER, yonetici_id INTEGER);
+INSERT INTO calisanlar VALUES(1,'Gül','Yönetim',120000,NULL),(2,'Emre','Satış',65000,1),(3,'Nil','Satış',72000,1),(4,'Okan','Satış',58000,2),(5,'Pınar','Yazılım',95000,1),(6,'Rıza','Yazılım',88000,5),(7,'Sude','Yazılım',95000,5),(8,'Tolga','Destek',48000,1),(9,'Umut','Destek',52000,8);
+`;
+/* konu: [ad, anlatım, örnek, [[görev, çözüm, sıralı, ipucu, kontrol sorgusu]]] */
+const L=[
+['1 · SELECT','Veritabanı tablolardan oluşur: satırlar kayıt, sütunlar özelliktir. <code>SELECT</code> hangi sütunları, <code>FROM</code> hangi tablodan istediğini söyler. <code>*</code> tüm sütunlar demektir. <code>DISTINCT</code> tekrarları atar.','SELECT ad, fiyat FROM urunler;',[
+['Müşterilerin tüm bilgilerini getir.','SELECT * FROM musteriler',0,'Yıldız kullan.'],
+['Müşterilerin sadece ad ve şehir bilgisini getir.','SELECT ad, sehir FROM musteriler',0,'Sütunları virgülle ayır.'],
+['Müşterilerin yaşadığı şehirleri tekrarsız listele.','SELECT DISTINCT sehir FROM musteriler',0,'DISTINCT']]],
+['2 · WHERE','<code>WHERE</code> satırları süzer. Metinler tek tırnakla yazılır. <code>AND</code>, <code>OR</code>, <code>IN (...)</code>, <code>BETWEEN</code>, <code>LIKE \'A%\'</code> (A ile başlayan) kullanılabilir. Boş değer <code>= NULL</code> ile değil <code>IS NULL</code> ile aranır.',"SELECT ad, fiyat FROM urunler\nWHERE kategori = 'Ofis' AND fiyat > 1000;",[
+['İstanbul\'daki müşterileri getir (tüm sütunlar).',"SELECT * FROM musteriler WHERE sehir='İstanbul'",0,"sehir = 'İstanbul'"],
+['Fiyatı 1000 ile 6000 arasındaki ürünlerin adı ve fiyatı.','SELECT ad, fiyat FROM urunler WHERE fiyat BETWEEN 1000 AND 6000',0,'BETWEEN a AND b'],
+['Stoğu biten ürünlerin adları.','SELECT ad FROM urunler WHERE stok=0',0,'stok = 0'],
+['Yöneticisi olmayan çalışanın adı.','SELECT ad FROM calisanlar WHERE yonetici_id IS NULL',0,'IS NULL']]],
+['3 · Sıralama','<code>ORDER BY</code> sıralar (<code>DESC</code> büyükten küçüğe). <code>LIMIT</code> ilk N satırı alır.','SELECT ad, maas FROM calisanlar\nORDER BY maas DESC\nLIMIT 3;',[
+['Ürünlerin adı ve fiyatı, pahalıdan ucuza.','SELECT ad, fiyat FROM urunler ORDER BY fiyat DESC',1,'ORDER BY fiyat DESC'],
+['En ucuz 3 ürünün adı ve fiyatı.','SELECT ad, fiyat FROM urunler ORDER BY fiyat LIMIT 3',1,'ORDER BY + LIMIT']]],
+['4 · Toplama fonksiyonları','<code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code> birçok satırdan tek değer üretir. <code>COUNT(*)</code> satırları, <code>COUNT(sütun)</code> boş olmayan değerleri sayar. <code>AS</code> ile sütuna ad verilir.','SELECT COUNT(*) AS adet, AVG(maas) AS ortalama\nFROM calisanlar;',[
+['Kaç müşteri var?','SELECT COUNT(*) FROM musteriler',0,'COUNT(*)'],
+['En yüksek ve en düşük maaşı tek satırda getir (önce en yüksek).','SELECT MAX(maas), MIN(maas) FROM calisanlar',0,'MAX, MIN'],
+['Toplam kaç adet ürün sipariş edilmiş?','SELECT SUM(adet) FROM siparisler',0,'SUM(adet)']]],
+['5 · GROUP BY ve HAVING','<code>GROUP BY</code> satırları gruplara ayırır, fonksiyon her grup için ayrı çalışır. <code>WHERE</code> gruplamadan <b>önce</b> satırı, <code>HAVING</code> gruplamadan <b>sonra</b> grubu süzer.','SELECT departman, AVG(maas)\nFROM calisanlar\nGROUP BY departman\nHAVING COUNT(*) > 1;',[
+['Her kategoride kaç ürün var? (kategori, sayı)','SELECT kategori, COUNT(*) FROM urunler GROUP BY kategori',0,'GROUP BY kategori'],
+['Her departmanın toplam maaş gideri (departman, toplam).','SELECT departman, SUM(maas) FROM calisanlar GROUP BY departman',0,'SUM + GROUP BY'],
+['Birden fazla müşterisi olan şehirler (şehir, sayı).','SELECT sehir, COUNT(*) FROM musteriler GROUP BY sehir HAVING COUNT(*)>1',0,'HAVING COUNT(*) > 1']]],
+['6 · JOIN','<code>JOIN</code> iki tabloyu ortak anahtar üzerinden birleştirir. Siparişte sadece <code>musteri_id</code> var; adı müşteriler tablosundan gelir. Tablolara kısa ad (<code>s</code>, <code>m</code>) verilir.','SELECT s.id, m.ad\nFROM siparisler s\nJOIN musteriler m ON m.id = s.musteri_id;',[
+['Her siparişin numarası ve ürün adı.','SELECT s.id, u.ad FROM siparisler s JOIN urunler u ON u.id=s.urun_id',0,'ON u.id = s.urun_id'],
+['Her siparişin müşteri adı, ürün adı ve adedi.','SELECT m.ad,u.ad,s.adet FROM siparisler s JOIN musteriler m ON m.id=s.musteri_id JOIN urunler u ON u.id=s.urun_id',0,'İki JOIN yaz.'],
+['Müşteri bazında toplam harcama (ad, toplam), çoktan aza.','SELECT m.ad, SUM(s.adet*u.fiyat) AS t FROM siparisler s JOIN musteriler m ON m.id=s.musteri_id JOIN urunler u ON u.id=s.urun_id GROUP BY m.id ORDER BY t DESC',1,'SUM(adet * fiyat), GROUP BY müşteri']]],
+['7 · LEFT JOIN','<code>JOIN</code> yalnızca eşleşenleri getirir. <code>LEFT JOIN</code> soldaki tablonun tüm satırlarını tutar; eşi yoksa sağ taraf <code>NULL</code> olur. "Hiç … olmayan" soruları böyle çözülür.','SELECT m.ad, s.id\nFROM musteriler m\nLEFT JOIN siparisler s ON s.musteri_id = m.id;',[
+['Hiç sipariş vermemiş müşterinin adı.','SELECT m.ad FROM musteriler m LEFT JOIN siparisler s ON s.musteri_id=m.id WHERE s.id IS NULL',0,'WHERE s.id IS NULL'],
+['Her müşterinin sipariş sayısı, siparişi olmayan 0 görünsün (ad, sayı).','SELECT m.ad, COUNT(s.id) FROM musteriler m LEFT JOIN siparisler s ON s.musteri_id=m.id GROUP BY m.id',0,'COUNT(*) değil COUNT(s.id)'],
+['Her çalışanın adı ve yöneticisinin adı (yöneticisi olmayan da listelensin).','SELECT c.ad, y.ad FROM calisanlar c LEFT JOIN calisanlar y ON y.id=c.yonetici_id',0,'Tabloyu kendisiyle birleştir (self join).']]],
+['8 · Alt sorgular','Bir sorgunun sonucu başka sorguda kullanılabilir: parantez içine yazılır.','SELECT ad FROM urunler\nWHERE fiyat > (SELECT AVG(fiyat) FROM urunler);',[
+['Ortalama maaşın üzerinde kazananların adı ve maaşı.','SELECT ad, maas FROM calisanlar WHERE maas>(SELECT AVG(maas) FROM calisanlar)',0,'WHERE maas > (SELECT AVG(maas) ...)'],
+['En yüksek ikinci maaş kaç? (klasik mülakat sorusu)','SELECT MAX(maas) FROM calisanlar WHERE maas<(SELECT MAX(maas) FROM calisanlar)',0,'En yükseğin altındakilerin en yükseği.'],
+['Hiç sipariş edilmemiş ürünlerin adı (NOT IN ile).','SELECT ad FROM urunler WHERE id NOT IN (SELECT urun_id FROM siparisler)',0,'id NOT IN (SELECT urun_id ...)']]],
+['9 · CASE ve CTE','<code>CASE</code> SQL\'in "eğer"idir. <code>WITH ad AS (...)</code> (CTE) ara sonuca isim verir, uzun sorguyu okunur yapar.',"SELECT ad,\n  CASE WHEN fiyat >= 5000 THEN 'Pahalı' ELSE 'Uygun' END AS sinif\nFROM urunler;",[
+["Her ürünün adı ve stok durumu: stok 0 ise 'Tükendi', 10'dan azsa 'Az', değilse 'Yeterli'.","SELECT ad, CASE WHEN stok=0 THEN 'Tükendi' WHEN stok<10 THEN 'Az' ELSE 'Yeterli' END FROM urunler",0,'WHEN sırası önemli.'],
+['CTE ile: toplam harcaması 30000\'i geçen müşteriler (ad, toplam).','WITH h AS (SELECT s.musteri_id id, SUM(s.adet*u.fiyat) t FROM siparisler s JOIN urunler u ON u.id=s.urun_id GROUP BY s.musteri_id) SELECT m.ad, h.t FROM h JOIN musteriler m ON m.id=h.id WHERE h.t>30000',0,'Önce CTE ile müşteri başı toplam.']]],
+['10 · Pencere fonksiyonları','<code>OVER (PARTITION BY … ORDER BY …)</code> satırları <b>birleştirmeden</b> grup içi hesap yapar. <code>ROW_NUMBER</code> sıra verir, <code>RANK</code> eşitlere aynı sırayı verir, <code>SUM() OVER</code> birikimli toplam alır.','SELECT ad, departman,\n  RANK() OVER (PARTITION BY departman ORDER BY maas DESC) AS sira\nFROM calisanlar;',[
+['Her departmanda en yüksek maaşlılar (departman, ad, maaş). Eşitlik varsa ikisi de gelsin.','SELECT departman, ad, maas FROM (SELECT *, RANK() OVER (PARTITION BY departman ORDER BY maas DESC) r FROM calisanlar) WHERE r=1',0,'RANK ile sırala, dışarıda r = 1 süz.'],
+['Siparişler için tarih sırasıyla birikimli adet (tarih, adet, birikimli).','SELECT tarih, adet, SUM(adet) OVER (ORDER BY tarih) FROM siparisler ORDER BY tarih',1,'SUM(adet) OVER (ORDER BY tarih)']]],
+['11 · Veri değiştirme','<code>INSERT</code> ekler, <code>UPDATE</code> günceller, <code>DELETE</code> siler. <code>WHERE</code> yazmazsan <b>bütün tablo</b> etkilenir. Burada her çalıştırma temiz bir kopyada olur, rahatça dene.',"UPDATE urunler SET stok = 10 WHERE ad = 'Monitör';",[
+["'Mouse' adlı, Aksesuar kategorisinde, 500 TL, 30 stoklu ürünü ekle (id 10).","INSERT INTO urunler VALUES(10,'Mouse','Aksesuar',500,30)",0,'INSERT INTO urunler VALUES (...)','SELECT * FROM urunler'],
+['Satış departmanının maaşlarını yüzde 10 artır.',"UPDATE calisanlar SET maas=maas*11/10 WHERE departman='Satış'",0,'SET maas = maas * 11 / 10','SELECT id,maas FROM calisanlar'],
+['Stoğu 0 olan ürünleri sil.','DELETE FROM urunler WHERE stok=0',0,'DELETE FROM … WHERE','SELECT id FROM urunler']]]];
+const EXTRA='Serbest alan';
+const QA=[['WHERE ile HAVING farkı?','WHERE gruplamadan önce satırları, HAVING gruplamadan sonra grupları süzer.'],['INNER JOIN ile LEFT JOIN farkı?','INNER yalnız eşleşenleri, LEFT soldaki tüm satırları getirir; eşi olmayan NULL olur.'],['UNION ile UNION ALL?','UNION tekrarları atar; UNION ALL hepsini tutar ve daha hızlıdır.'],['PRIMARY KEY ve FOREIGN KEY?','Birincil anahtar satırı tekil tanımlar. Yabancı anahtar başka tablonun birincil anahtarına bağlanır.'],['DELETE, TRUNCATE, DROP?','DELETE seçili satırları siler; TRUNCATE tablonun içini boşaltır; DROP tabloyu kaldırır.'],['İndeks ne işe yarar?','Aramayı hızlandırır; karşılığında yer kaplar ve yazma işlemlerini biraz yavaşlatır.'],['RANK, DENSE_RANK, ROW_NUMBER?','Eşitlikte RANK 1,1,3; DENSE_RANK 1,1,2; ROW_NUMBER 1,2,3 verir.'],['Sorgu hangi sırayla işlenir?','FROM/JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT.']];
+
+const KEY='sql-rehberi-v1',$=s=>document.querySelector(s);
+let S={done:{},code:{},i:0};try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let SQL=null;
+/* her çalıştırma temiz bir kopyada */
+function exec(q,check){const db=new SQL.Database();try{db.run(SEED);const r=db.exec(q);return{res:r[r.length-1],after:check?db.exec(check)[0]:null}}finally{db.close()}}
+const norm=(r,ordered)=>{const a=(r?r.values:[]).map(v=>JSON.stringify(v.map(x=>typeof x==='number'?Math.round(x*100)/100:x)));return JSON.stringify(ordered?a:a.sort())};
+function judge(t,q){const[,sol,ordered,,check]=t;const mine=exec(q,check),ref=exec(sol,check);
+ return{mine,ok:check?norm(mine.after)===norm(ref.after):!!mine.res&&norm(mine.res,ordered)===norm(ref.res,ordered)}}
+const table=r=>r?`<table><tr>${r.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${r.values.slice(0,100).map(v=>`<tr>${v.map(x=>`<td>${x===null?'<i>NULL</i>':esc(x)}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="mut">Sorgu satır döndürmedi.</p>';
+const schema=()=>`<details class="card"><summary><b>Tablolar (tıkla, bak)</b></summary>${['musteriler','urunler','siparisler','calisanlar'].map(n=>`<h3>${n}</h3><div class="out">${table(exec('SELECT * FROM '+n).res)}</div>`).join('')}</details>`;
+const editor=(id,ph)=>`<textarea data-code="${id}" spellcheck="false" autocapitalize="off" aria-label="SQL sorgusu" placeholder="${ph}">${esc(S.code[id]||'')}</textarea>`;
+function progress(){const tot=L.reduce((s,l)=>s+l[3].length,0),n=Object.keys(S.done).length;$('#pbar').style.width=n/tot*100+'%';$('#pnum').textContent=n+' / '+tot+' görev';
+ $('#nav').innerHTML=[...L.map(l=>l[0]),EXTRA,'Mülakat soruları'].map((n,i)=>`<button data-i="${i}" class="${S.i===i?'on':''}">${n}${L[i]&&L[i][3].every((_,j)=>S.done[i+'-'+j])?' ✓':''}</button>`).join('')}
+function render(){progress();const i=S.i,l=L[i];
+ if(!l){$('#m').innerHTML=i===L.length?`<div class="card"><h2>Serbest alan</h2><p>İstediğin sorguyu yaz. Ctrl/⌘ + Enter de çalıştırır.</p>${editor('free','SELECT * FROM urunler;')}<div class="row"><button class="pri" data-run="free">Çalıştır</button></div><div class="out" id="o-free"></div></div>${schema()}`
+  :`<div class="card"><h2>Mülakat soruları</h2><p class="mut">Önce kendin cevapla, sonra aç.</p>${QA.map(([q,a])=>`<details><summary><b>${q}</b></summary><p>${a}</p></details>`).join('')}</div>`;return}
+ $('#m').innerHTML=`<div class="card"><h2>${l[0]}</h2><p>${l[1]}</p><pre>${esc(l[2])}</pre><button data-try>Örneği çalıştır</button><div class="out" id="o-ex"></div></div>${schema()}`+
+ l[3].map((t,j)=>{const id=i+'-'+j;return`<div class="card"><p><b>Görev ${j+1}.</b> ${esc(t[0])} <span id="s-${id}" class="ok">${S.done[id]?'✓ Tamamlandı':''}</span></p>${editor(id,'Sorgunu buraya yaz')}<div class="row"><button class="pri" data-run="${id}">Çalıştır ve kontrol et</button><button data-hint="${id}">İpucu</button><button data-sol="${id}">Çözüm</button></div><div id="h-${id}"></div><div class="out" id="o-${id}"></div></div>`}).join('')+(i<L.length?`<button class="pri" data-i="${i+1}">Sıradaki →</button>`:'')}
+function kutla(){if($('.kut'))return;const d=document.createElement('div');d.className='kut';d.setAttribute('role','dialog');d.setAttribute('aria-label','Konu tamamlandı');
+ d.innerHTML=Array.from({length:28},(_,i)=>`<i style="left:${Math.random()*96}%;font-size:${18+Math.random()*30}px;animation-duration:${3+Math.random()*3}s;animation-delay:${Math.random()*2.5}s">${['❤️','💖','💕','💘'][i%4]}</i>`).join('')+'<div class="kart"><div class="kalp">❤️</div><h2>Eren seni çok seviyor ❤️</h2><p>Çalışmaya devam ateşli kadın 🔥</p><button class="pri">Devam 💪</button></div>';
+ d.onclick=e=>{if(e.target===d||e.target.closest('button')){e.stopPropagation();d.remove()}};document.body.appendChild(d);d.querySelector('button').focus({preventScroll:true})}
+function run(id){const q=(S.code[id]||'').trim(),o=$('#o-'+id);if(!q){o.innerHTML='<p class="no">Önce bir sorgu yaz.</p>';return}
+ try{if(id==='free'){o.innerHTML=table(exec(q).res);return}
+  const[i,j]=id.split('-').map(Number),t=L[i][3][j],r=judge(t,q);
+  o.innerHTML=(r.ok?'<p class="ok">✓ Doğru!</p>':'<p class="no">Henüz değil. Sütunları, sırayı ve filtreyi kontrol et.</p>')+table(t[4]?r.mine.after:r.mine.res);
+  if(r.ok){const yeni=!S.done[id];S.done[id]=1;if(yeni&&L[i][3].every((_,k)=>S.done[i+'-'+k]))kutla();save();$('#s-'+id).textContent='✓ Tamamlandı';progress()}}
+ catch(e){o.innerHTML=`<p class="no">Hata: ${esc(e.message)}</p>`}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!SQL)return;const d=b.dataset;
+ if(d.i!==undefined){S.i=+d.i;save();render();scrollTo(0,0)}
+ else if(d.run)run(d.run);
+ else if('try'in d)$('#o-ex').innerHTML=table(exec(L[S.i][2]).res);
+ else if(d.hint){const[i,j]=d.hint.split('-');$('#h-'+d.hint).innerHTML=`<p class="mut">💡 ${esc(L[i][3][j][3])}</p>`}
+ else if(d.sol){const[i,j]=d.sol.split('-');$('#h-'+d.sol).innerHTML=`<pre>${esc(L[i][3][j][1])};</pre>`}});
+document.addEventListener('input',e=>{if(e.target.dataset.code){S.code[e.target.dataset.code]=e.target.value;save()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&e.target.dataset.code){e.preventDefault();run(e.target.dataset.code)}});
+const ad=new URLSearchParams(location.search).get('ad');if(ad)$('h1').textContent=ad.slice(0,30)+' için SQL rehberi';
+const ready=initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/'+f}).then(s=>{SQL=s;render()}).catch(()=>{$('#m').innerHTML='<div class="card">SQL motoru yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</div>'});
+</script>
+</body>
+</html>
